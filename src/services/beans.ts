@@ -4,6 +4,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseGrams } from '../lib/weights.ts';
+import { applySuggestionOps, type SuggestionOps } from '../lib/beanSuggestions.ts';
 import {
   fetchActiveRecords,
   fetchRecordById,
@@ -76,16 +77,24 @@ const BLEND_COMPONENT_KEYS = [
   'percentage',
 ] as const;
 
+export interface UpdateBeanOptions {
+  /** 对既有 brewSuggestions 的增量修改（删除 / 整条替换 / 追加）。 */
+  suggestionOps?: SuggestionOps;
+}
+
 /**
  * 更新咖啡豆的部分字段（读取→合并→写回）。
  * 成分字段（origin/region/altitude…）写进 `updates.componentIndex` 指定的成分，默认第一个；
  * 传 `updates.blendComponents` 则整组替换（一次性改多成分）。
+ * 传 `options.suggestionOps` 则对豆子内部的 brewSuggestions 做增量修改——与其它字段在
+ * 同一次读取、同一次 compare-and-swap 写回里完成，不会和并发修改相互覆盖。
  */
 export async function updateBean(
   supabase: SupabaseClient,
   beanId: string,
   updates: Record<string, unknown>,
   userId: string,
+  options?: UpdateBeanOptions,
 ): Promise<Record<string, unknown> | null> {
   const row = await fetchRecordById(supabase, TABLE, beanId, userId);
   if (!row) return null;
@@ -106,7 +115,14 @@ export async function updateBean(
   const replacement = updates.blendComponents;
   delete updates.blendComponents;
 
+  if (options?.suggestionOps && updates.brewSuggestions !== undefined) {
+    throw new Error('萃取建议不能同时整组替换和增量修改，请只用一种方式。');
+  }
+
   const merged: Record<string, unknown> = { ...row.data, ...updates, id: beanId };
+  if (options?.suggestionOps) {
+    merged.brewSuggestions = applySuggestionOps(row.data.brewSuggestions, options.suggestionOps);
+  }
   const existing = Array.isArray(row.data.blendComponents) ? (row.data.blendComponents as unknown[]) : [];
 
   if (Array.isArray(replacement)) {

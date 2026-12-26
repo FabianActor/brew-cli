@@ -1,4 +1,6 @@
-# Supabase project notes for `brew-cli`
+# Supabase project notes for `brew-cli-for-bgf`
+
+> **Branch scope**: this document belongs to the local-only `brew-cli-for-bgf` branch (companion of `brew-guide-fabianfork`). It keeps the upstream `brew-cli` conventions and documents the fork-only `brewSuggestions` field; that field is not understood by upstream brew-guide.
 
 This file captures the **project-specific** Supabase conventions for `brew-cli`.
 
@@ -105,12 +107,25 @@ Representative fields inside `data` include:
 - `overallRating`
 - `ratingNotes`
 - `blendComponents`
+- `brewSuggestions`（**仅 brew-guide-fabianfork**，上游 brew-guide 没有这个字段）
 
 Code reference:
 
 - `src/types/coffeeBean.ts`
 - `src/tools/upsertBean.ts`
 - `src/services/beans.ts`
+- `src/lib/beanSuggestions.ts`
+
+`brewSuggestions` 是烘焙商附在豆子上的萃取建议数组，按豆子整组保存在 `coffee_beans.data` 里（不是一张单独的表，也不改动 `custom_methods` 的器具方案库）。每条建议的形状见 `brew-guide-fabianfork` 的 `src/types/app.d.ts` 的 `BeanBrewSuggestion`：
+
+- `{ id, name?, equipment?, params, stages? }`
+- `id` 在该豆子的数组内唯一；App 用 `crypto.randomUUID()` 生成，CLI 对没给 `id` 的新建议也生成 UUID
+- `name` / `equipment` 是去空白后的可选字符串；`equipment` 可以是器具 id 或名称，不填则跟随当前器具
+- `params` 常用的四个变量是可选文本键 `coffee` / `ratio` / `temp` / `grindSize`；意式另有 `extractionTime`（正数，秒）与 `liquidWeight`（写成 `36g`）；都是可选键，空值就省略。`params.water` 是可选兜底字段：四变量齐全时不用写，App 按 `coffee × ratio` 推算总水量（意式有 `liquidWeight` 时优先），这个键是多余的；只有缺 `ratio`（意式又没有 `liquidWeight`）的旧数据/导入数据才靠它兜底。CLI 只在调用方显式给出时保留它（去空白、数字转字符串），不会自动计算或补写
+- `stages?` 是可选的步骤数组（没有就只填参数）；每个步骤 `{ pourType?, label, water?, duration?, detail, valveStatus?, time?, pourTime? }`。`water` 是**这一步新注入的水量**（不是累计），`pourType === 'wait'` 时为空串；`pourType` 缺省 `circle`。`time` / `pourTime` 是旧版累计/注水时间，CLI 原样保留、不当作 `duration`
+- 建议只在 App 的豆子详情页/计时页使用，CLI 只负责读写这份 JSON，不参与多端合并；同步冲突仍按 App 的整豆记录规则处理
+
+`bean update` 的写法：`--suggestions-json '<JSON数组>'` 整组替换（`[]` 或 `--clear brew-suggestions` 清空）；`--suggestion-add '<JSON对象>'`（可重复，无需 `id`）、`--suggestion-set '<JSON对象>'`（必须带已有 `id`，整条替换）、`--suggestion-remove <id|1 起序号>`（可重复）。增量顺序固定为「先删（序号按修改前列表解析）→ 再整条替换 → 最后追加」；与普通字段的修改合并在 `updateBean` 的**同一次** read-modify-write + `updated_at` compare-and-swap 写回里（不会先改字段再单独改建议）。任何目标找不到、追加的 `id` 已存在、同批 `id` 重复都会抛错且整条命令不写。`--suggestions-json` / `--clear brew-suggestions` 不能和增量参数同时给。
 
 Normalization applied on bean upsert:
 

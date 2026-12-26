@@ -1,9 +1,11 @@
 ---
 name: brew-guide
-description: Use when the user wants to manage coffee beans, brewing notes, equipment, brewing methods, or related brew-guide records through the brew-guide CLI, including adding beans from images, recording brewing parameters, managing equipment and recipes, matching roaster names, and querying recent entries.
+description: Use when the user wants to manage coffee beans, brewing notes, equipment, brewing methods, or related brew-guide records through the brew-guide CLI, including adding beans from images, recording brewing parameters, managing equipment and recipes, matching roaster names, querying recent entries, and editing brew suggestions bound to a bean (brew-guide-fabianfork only).
 ---
 
 # Brew Guide Skill
+
+> **适用分支**：`brew-cli-for-bgf`，配套 App 为 [brew-guide-fabianfork](https://github.com/FabianActor/brew-guide-fabianfork)。本分支只从源码本地构建，不发布到 npm。`bean update` 的 `--suggestion-*` / `--suggestions-json` / `--clear brew-suggestions` 只对带 `brewSuggestions` 字段的 fabianfork 数据有效（上游 brew-guide 没有这个字段）；其余通用命令与 `master` 一致。
 
 通过 `brew-guide` CLI 管理咖啡豆、冲煮记录、器具和冲煮方案。
 
@@ -26,6 +28,7 @@ description: Use when the user wants to manage coffee beans, brewing notes, equi
 | 要做的事 | 先读 |
 |---|---|
 | `bean add` 新增咖啡豆 | `references/bean-add.md` |
+| `bean update` 修改豆子内部绑定的萃取建议（`brewSuggestions`，仅 brew-guide-fabianfork） | `references/bean-update.md` |
 | `note add` 新增冲煮记录 | `references/note-add.md` |
 | `method add` 新增冲煮方案 | `references/method-add.md` |
 
@@ -48,7 +51,7 @@ brew-guide init
 | `bean add` | 新增（见 `references/bean-add.md`） | `brew-guide bean add --name "..." [--roaster "..."] [--origin "..."] [--process "..."] [--region ...] [--estate ...] [--processing-station ...] [--altitude ...] [--variety ...] [--batch ...] [--roast-level "浅度烘焙"] [--start-day 7] [--end-day 60] [--in-transit] [--is-frozen] [--price 88] [--image 本地文件] [--back-image 本地文件] [options] [--dry-run]`；**只有 `--name` 必填**（与 App 表单一致），其余留空即可；生豆整类被拒绝，见 `references/bean-add.md` §5；**生豆（`--bean-state green`、`--purchase-date`）暂不支持，会返回「暂不支持生豆系列操作，请至 APP 查看并操作」**；拼配加可重复的 `--component "origin=…;percentage=33"`（烘焙度不给就留空，不猜；`--start-day/--end-day` 不给时读 App 的赏味期设置：烘焙商配置 → 全局自定义 → 预设浅 7/60、中 10/60、深 14/90，且没有 `--roast-date` 时这组天数不生效；在途与冷冻互斥；生豆一律拒绝（「暂不支持生豆系列操作，请至 APP 查看并操作」） |
 | `bean list` | 列出 | `brew-guide bean list [--limit N] [--roast-level "浅度烘焙"] [--bean-type filter] [--roaster "MAME"] [--region 古吉] [--process 日晒] [--variety 74158] [--country 埃塞俄比亚] [--batch "Lot 26"] [--has-remaining true] [--format json]`（产区/处理法/品种/产国/批次是包含匹配，`--region 古吉` 命中「古吉 罕贝拉」；产国字段空时 `--country` 回落到产地） |
 | `bean get` | 详情 | `brew-guide bean get <id> [--with-images] [--format json]`（照片是内嵌 base64，默认换成 `[image 95 KB（已省略…）]` 占位；要原图加 `--with-images`） |
-| `bean update` | 更新 | `brew-guide bean update <id> --remaining "..." [--origin "..."] [--region "..."] [--processing-station "..."] [--altitude "..."] [--process "..."] [--variety "..."] [--estate "..."] [--batch "..."] [--percentage 33] [--component-index 2] [--component "origin=…;percentage=50"] [--roast-date "YYYY-MM-DD"] [--start-day 30] [--end-day 60] [--clear price|flavor|image|altitude|region|...] [--in-transit|--no-in-transit] [--is-frozen|--no-frozen] [--image 本地文件] [--back-image 本地文件] [--dry-run]`（成分字段合并进 `--component-index` 指定的成分，默认第 1 个；`--component` 整组替换；`--clear <字段>` 把字段写成空值，可重复；**生豆相关参数一律拒绝**）|
+| `bean update` | 更新 | `brew-guide bean update <id> --remaining "..." [--origin "..."] [--region "..."] [--processing-station "..."] [--altitude "..."] [--process "..."] [--variety "..."] [--estate "..."] [--batch "..."] [--percentage 33] [--component-index 2] [--component "origin=…;percentage=50"] [--roast-date "YYYY-MM-DD"] [--start-day 30] [--end-day 60] [--clear price|flavor|image|altitude|region|...] [--in-transit|--no-in-transit] [--is-frozen|--no-frozen] [--image 本地文件] [--back-image 本地文件] [--suggestions-json '<JSON数组>' | --suggestion-add '<JSON对象>' | --suggestion-set '<JSON对象>' | --suggestion-remove <id\|序号>] [--clear brew-suggestions] [--dry-run]`（成分字段合并进 `--component-index` 指定的成分，默认第 1 个；`--component` 整组替换；`--clear <字段>` 把字段写成空值，可重复；**生豆相关参数一律拒绝**；`--suggestions-*` 改豆子内部绑定的萃取建议、只适用于 brew-guide-fabianfork，口径、顺序和互斥规则**必须先读 `references/bean-update.md`**；先用 `bean get <id> --format json` 看现有建议的 id 与顺序，再改）|
 | `bean delete` | 软删除 | `brew-guide bean delete <id> [--dry-run]` |
 | `bean consume` | 扣减余量 | `brew-guide bean consume <id> --amount 15 [--with-note] [--source quick-decrement] [--dry-run]`；请求量超过库存时余量归零并在 stderr 警告，`--with-note` 只记实际扣掉的量 |
 
@@ -108,13 +111,19 @@ brew-guide backup [--out "D:\backups\brew.json"] [--include-deleted false] [--fo
 
 导出 `coffee_beans` / `brewing_notes` / `custom_equipments` / `custom_methods` / `user_settings` 的原始行。默认带软删行，默认文件名 `brew-guide-backup-<timestamp>.json`。**改库前先跑一次**。
 
-### update-check — 查有没有新版本
+### update-check — 查看本地分支构建版本
 
 ```bash
 brew-guide update-check [--format json]
 ```
 
-输出 `{"current","latest","upgradable","source"}`。平时不用主动跑：每条命令会读本地缓存，发现 npm 上有新版本就在 stderr 提醒一次（24 小时最多刷一次缓存，同一版本只提醒一次，提示不等网络）。离线、超时、registry 异常都静默跳过。不想被提醒就设 `BREW_GUIDE_NO_UPDATE_CHECK=1`。
+本分支版本形如 `0.3.8-bgf.1`（`-bgf.N` 本地构建），`update-check` 不会联网查 npm、不写更新缓存，只返回当前本地版本：
+
+```json
+{"current":"<version>","latest":"<version>","upgradable":false,"source":"local"}
+```
+
+日常命令也不会自动查询 npm 或提示升级。要更新就拉取 `brew-cli-for-bgf` 分支后重新 `npm run build`。`BREW_GUIDE_NO_UPDATE_CHECK=1` 在本地构建上无作用（仅为上游正式版兼容保留）。
 
 ### 通用 flags
 

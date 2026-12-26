@@ -39,7 +39,7 @@ export interface UpdateStatus {
   current: string;
   latest: string;
   upgradable: boolean;
-  source: 'cache' | 'registry';
+  source: 'cache' | 'registry' | 'local';
 }
 
 export interface FetchOptions {
@@ -100,6 +100,16 @@ export function compareVersions(left: string, right: string): number {
 
 export function isNewerVersion(latest: string, current: string): boolean {
   return compareVersions(latest, current) > 0;
+}
+
+/**
+ * 本分支的本地构建版本（例如 0.3.8-bgf.1）。这类版本只从源码构建、不发布到
+ * npm；更新检查不能拿它和 npm latest 比，否则同核心的正式版会被当成「更新」，
+ * 提示安装后换回来的是不含 fork 功能的上游包。
+ */
+export function isBgfVersion(version: string): boolean {
+  const parsed = parseVersion(version);
+  return parsed?.prerelease?.startsWith('bgf.') ?? false;
 }
 
 export async function readUpdateCache(cachePath = getUpdateCachePath()): Promise<UpdateCache | null> {
@@ -190,7 +200,7 @@ export async function maybeNotifyUpdate(
   currentVersion: string,
   options: CachePathOption & StreamOption = {},
 ): Promise<UpdateStatus | null> {
-  if (isUpdateCheckDisabled()) {
+  if (isUpdateCheckDisabled() || isBgfVersion(currentVersion)) {
     return null;
   }
 
@@ -219,7 +229,7 @@ export async function maybeNotifyUpdate(
  * 最坏情况下（网络慢到超时）进程会多活到那 1.5 秒，一天最多一次。
  */
 export function startBackgroundUpdateCheck(currentVersion: string, options: FetchOptions & CachePathOption = {}): void {
-  if (isUpdateCheckDisabled()) {
+  if (isUpdateCheckDisabled() || isBgfVersion(currentVersion)) {
     return;
   }
 
@@ -243,7 +253,8 @@ export function startBackgroundUpdateCheck(currentVersion: string, options: Fetc
 }
 
 /**
- * 手动查询：总是联网，并顺手更新缓存。查不到返回 null。
+ * 手动查询：正式版总是联网，并顺手更新缓存；本分支的本地构建（-bgf.N）不发布到 npm，
+ * 直接返回 source: 'local' 的不可升级结果，不联网也不写缓存。查不到返回 null。
  *
  * 和后台检查用两套超时：后台是 1.5 秒（最好别让进程多活太久），这里是 10 秒
  * 且重试一次。实测这个 registry 接口偶尔要 1.5 秒以上才回应，用后台那套超时
@@ -253,6 +264,10 @@ export async function checkForUpdate(
   currentVersion: string,
   options: FetchOptions & CachePathOption = {},
 ): Promise<UpdateStatus | null> {
+  if (isBgfVersion(currentVersion)) {
+    return { current: currentVersion, latest: currentVersion, upgradable: false, source: 'local' };
+  }
+
   const attempts = options.timeoutMs === undefined ? MANUAL_ATTEMPTS : 1;
   const timeoutMs = options.timeoutMs ?? MANUAL_TIMEOUT_MS;
 

@@ -1,12 +1,14 @@
 # 更新日志
 
-本文件记录 `@fabianactor/brew-cli` 的变更。0.2.0 之前的版本属于上游 [swiftwind0405/brew-guide-cli](https://github.com/swiftwind0405/brew-guide-cli)，本仓库从 0.2.0 起独立维护，之前的历史请直接看那个仓库。
+本文件记录 `brew-cli-for-bgf` 的变更。`0.3.8-bgf.N` 是本分支在 `@fabianactor/brew-cli`（`master`）上游基线之上的本地修订，只从源码本地构建、**不发布到 npm**；不带 `-bgf` 后缀的条目是继承的 `master` 发布历史（0.2.0 之前的版本属于上游 [swiftwind0405/brew-guide-cli](https://github.com/swiftwind0405/brew-guide-cli)，完整历史见各自仓库）。
 
-版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)，分类参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
+版本号形式为 `<上游基线版本>-bgf.<第几次分支修订>`，分类参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-**升级**：`npm install -g @fabianactor/brew-cli@latest`
-**回滚**：`npm install -g @fabianactor/brew-cli@<版本号>`
+**更新本分支**：`git pull` 后 `npm run build`（依赖有变动时先 `npm install`）
+**回滚本分支**：切回旧的 commit 或本地 tag 后重新 `npm run build`
 **查当前版本**：`brew-guide --version`
+
+> 本分支不发布到 npm，没有 `npm install -g @fabianactor/brew-cli@latest` 这类升级命令；npm 上的包来自 `master`。发版只更新版本号与 CHANGELOG、本地 commit 并打本地 tag `v<版本号>`，见 [README](README.md#开发与发版)。
 
 每条都写了**旧行为是什么**——只看「已修复」判断不了自己的数据有没有受影响。破坏性变更单列一段，升级前扫一眼就够。
 
@@ -14,9 +16,18 @@
 
 ---
 
-## [未发布]
+## [0.3.8-bgf.1] - 2026-12-26
 
-暂无。
+### 新增
+
+- **`bean update` 可以修改豆子内部绑定的萃取建议（`brewSuggestions`）了**：本 fork 的 brew-guide 把烘焙商的萃取建议按豆子存在 `coffee_beans.data.brewSuggestions[]` 里（每条 `{ id, name?, equipment?, params{coffee?, ratio?, temp?, grindSize?, water?, extractionTime?, liquidWeight?}, stages? }`）。以前 CLI 只能改豆子本身的字段，动建议得回 App 或手改库。现在 `bean update <id>` 多了四种改法：`--suggestion-add '<JSON对象>'` 追加一条（可重复，不给 `id` 自动生成 UUID）；`--suggestion-set '<JSON对象>'` 按 `id` 整条替换已有建议（必须带原 `id`，没被替换的字段不会保留）；`--suggestion-remove <id|序号>` 删一条（可重复，序号从 1 起、按**修改前**的列表算）；`--suggestions-json '<JSON数组>'` 整组替换（`[]` 或 `--clear brew-suggestions` 清空）。同一条命令里先删、再替换、最后追加，并且可以同时改 `--notes`、`--price` 等普通字段——建议和其它字段在同一次读取、同一次 compare-and-swap 写回里完成，不会多一个覆盖窗口；任何一条目标找不到或要追加的 `id` 已存在都会让整条命令失败、什么都不写。JSON 可直接内联，也可写成 `@文件路径`（长 JSON 在 Windows shell 里更省事）；字段归一化口径基本对齐 App 的 `createSuggestionFromMethod`：`params` 的文本字段去空白、空串省略，`temp` 等可给数字，`extractionTime` 是正数秒数，`liquidWeight` 统一写成 `36g`（常规建议写 `coffee` / `ratio` / `temp` / `grindSize` 四个变量即可，App 会按 `coffee × ratio` 推算总水量，意式有 `liquidWeight` 时优先；`params.water` 只是可选兜底，四变量齐全时不用写，CLI 只保留调用方显式给的值、不会自动补写）；`stages[].water` 是「这一步新注入的水量」（`wait` 步骤清空），`pourType` 缺省 `circle`，`label`/`detail` 去空白。整组替换 / `--clear brew-suggestions` 与增量参数互斥。`--dry-run --format json` 不连库：增量参数显示为 `suggestionOps`（解析好的删/替换/追加动作），整组替换显示在 `updates.brewSuggestions`。想先看现有建议和它们的 `id`，用 `brew-guide bean get <豆子id> --format json`。**旧行为**：`bean update` 完全不认识 `brewSuggestions`，也没有上面这些参数；写建议只能回 App 编辑或直接改数据库。
+
+### 变更
+
+- **README 重写为分支文档**：以 `brew-cli-for-bgf` 为主角，先说明分支定位、配套 App、上游基线、版本规则与仅本地分发，再列相对 `master` 的改动、本地构建/更新、常用命令速查、萃取建议入口、更新检查、开发与许可；不再是一份上游完整手册加几段分支提示。**旧行为**：README 沿用上游的长篇手册结构，分支说明只以顶部提示和局部补丁出现。
+- **包元数据、CLI 帮助、CI 与说明文档按分支对齐**：`package.json` 标记 `private: true`、移除 `prepublishOnly`，description 与 keywords 标明 `brew-guide-fabianfork` / `brewSuggestions` 本地构建；`brew-guide --help` 与 `update-check --help` 改为本地分支口径，`update-check` 本地提示改为更新分支后 `npm run build`；CI 的 push 触发分支改为 `brew-cli-for-bgf`；`AGENTS.md`、`skills/brew-guide/SKILL.md`、`skills/brew-guide/references/bean-update.md`、`docs/supabase.md` 与源码注释统一配套 App 名为 `brew-guide-fabianfork`，skill 的 `update-check` 段落改为本地构建语义；版本号定为 `0.3.8-bgf.1`。**旧行为**：包元数据没有 `private` 且仍带发布前钩子，CLI 帮助仍以上游 brew-guide 和 npm 检查为主语，CI 的 push 只监听 `master`，skill 仍提示 npm 版本更新，部分说明仍写旧 App 名 `brew-guide-fabian`。
+- **本地构建不再提示去 npm 升级**：`0.3.8-bgf.1` 这类 `-bgf.N` 版本只从源码构建、不发布到 npm。以前更新检查拿它和 npm 上的正式版比大小，会把同核心的 `0.3.8` 当成更新，在 stderr 提示 `npm install -g @fabianactor/brew-cli@latest`（装回来的是不含本分支功能的上游包），`update-check` 也会报可升级。现在 `-bgf.N` 版本不跑自动更新检查（不查 registry、不写缓存），手动 `update-check` 直接说明这是本地构建并返回 `source: "local"`、`upgradable: false`，不联网；正式版的更新检查不变。**旧行为**：每条命令都可能按 npm 最新正式版提示升级，手动检查也会给出 npm 升级命令。
+- **本分支移除 npm 自动发布**：删除 `.github/workflows/publish.yml`，推 `v*` tag 或手动触发 workflow 都不再执行 npm 发布，也不会再跑那套自动构建；日常 CI 校验仍由 `.github/workflows/ci.yml` 负责。本分支继续只从源码本地构建，版本号和 tag 只用于标识源码版本。**旧行为**：推 `v*` tag 或手动触发 `Publish to npm` 会安装依赖、跑 typecheck / build / test，并用 npm trusted publishing（OIDC）执行 `npm publish --access public`。
 
 ## [0.3.8] - 2026-11-24
 
@@ -271,7 +282,7 @@ macOS / Linux 上用 `jq`：`brew-guide bean list --limit 200 --format json | jq
 
 ---
 
-[未发布]: https://github.com/FabianActor/brew-cli/compare/v0.3.8...HEAD
+[0.3.8-bgf.1]: https://github.com/FabianActor/brew-cli/compare/v0.3.8...v0.3.8-bgf.1
 [0.3.8]: https://github.com/FabianActor/brew-cli/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/FabianActor/brew-cli/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/FabianActor/brew-cli/compare/v0.3.5...v0.3.6

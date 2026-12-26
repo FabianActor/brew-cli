@@ -16,7 +16,7 @@ const main = defineCommand({
   meta: {
     name: 'brew-guide',
     version: packageJson.version,
-    description: 'CLI for operating brew-guide data in Supabase.',
+    description: 'Local-only CLI for brew-guide-fabianfork data in Supabase (beans, brewSuggestions, notes, equipment, methods).',
   },
   subCommands: {
     init: initCommand,

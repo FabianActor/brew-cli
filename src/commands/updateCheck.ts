@@ -7,13 +7,13 @@ import { printJson } from '../lib/output.ts';
 import { PACKAGE_NAME, checkForUpdate } from '../lib/updateCheck.ts';
 
 const argsDef = {
-  format: { type: 'string', description: 'json 输出 {"current","latest","upgradable"}。' },
+  format: { type: 'string', description: 'json 输出 {"current","latest","upgradable","source"}。' },
 } as const;
 
 export default defineCommand({
   meta: {
     name: 'update-check',
-    description: 'Check whether a newer version is published on npm.',
+    description: 'Show this local branch build version (brew-cli-for-bgf is not published to npm).',
   },
   args: argsDef,
   async run({ args }) {
@@ -30,6 +30,16 @@ export default defineCommand({
         ].join('\n'),
         EXIT.NETWORK,
       );
+    }
+
+    if (status.source === 'local') {
+      if (args.format === 'json') {
+        printJson(status);
+      } else {
+        console.log(`当前 ${status.current} 是本分支的本地构建（不发布到 npm）；更新 brew-cli-for-bgf 分支后重新运行 npm run build 即可。`);
+      }
+      await logger.success();
+      return;
     }
 
     if (args.format === 'json') {

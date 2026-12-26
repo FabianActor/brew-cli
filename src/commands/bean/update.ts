@@ -14,6 +14,7 @@ import { readImageAsDataUrl } from '../../lib/imageFile.ts';
 import { BEAN_IMAGE_POLICY } from '../../lib/imagePolicy.ts';
 import { getBean, updateBean } from '../../services/beans.ts';
 import { isGreenBean, rejectGreenBean } from '../../lib/greenBeans.ts';
+import { parseSuggestionFlags } from '../../lib/beanSuggestions.ts';
 
 /** `--clear` 能清的标量字段：flag 名 → data 里的键名。 */
 const CLEARABLE_SCALARS: Record<string, string> = {
@@ -67,6 +68,26 @@ id: { type: 'positional', required: true, description: 'Bean record ID.' },
     description:
       '整组替换成分，可重复：--component "origin=秘鲁;percentage=33" --component "origin=巴西;percentage=67"。',
   },
+  'suggestions-json': {
+    type: 'string',
+    description:
+      '整组替换豆子内部的萃取建议（JSON 数组，或 @文件路径）；[] 表示清空。每条形如 {"name":"冰手冲","equipment":"V60","params":{"coffee":"15g","ratio":"1:15","temp":"92°C","grindSize":"中细"},"stages":[{"label":"闷蒸","detail":"注入 30g 水，等待 30 秒","pourType":"circle","water":"30g","duration":30}]}。id 可省略（自动生成）；不能与 --suggestion-add / --suggestion-set / --suggestion-remove / --clear brew-suggestions 同用。',
+  },
+  'suggestion-add': {
+    type: 'string',
+    description:
+      '追加一条萃取建议（JSON 对象，或 @文件路径），可重复；可不给 id（自动生成 UUID）。例：--suggestion-add \'{"name":"冰手冲","params":{"coffee":"15g","ratio":"1:15","temp":"92°C","grindSize":"中细"}}\'。',
+  },
+  'suggestion-set': {
+    type: 'string',
+    description:
+      '按 id 整条替换一条已有萃取建议（JSON 对象，或 @文件路径，必须带原来的 id），可重复；没被替换的字段不会保留，未给的字段即清掉。',
+  },
+  'suggestion-remove': {
+    type: 'string',
+    description:
+      '删除一条萃取建议：建议 id，或 1 起的序号（按修改前的列表，先 bean get 可看顺序），可重复。与 --suggestion-set / --suggestion-add 连用时先删、再替换、最后追加。',
+  },
   'roast-date': { type: 'string', description: 'Roast date (YYYY-MM-DD).' },
   'bean-state': { type: 'string', description: '生豆（green）与状态互转暂不支持，请至 App 操作。' },
   'purchase-date': { type: 'string', description: '生豆字段，CLI 暂不支持（会被拒绝）。' },
@@ -81,7 +102,7 @@ id: { type: 'positional', required: true, description: 'Bean record ID.' },
   clear: {
     type: 'string',
     description:
-      '清空某个字段（可重复），如 --clear price --clear roaster。可清：roaster / roast-level / bean-type / flavor / capacity / remaining / price / notes / image / back-image / origin / country / region / estate / processing-station / process / variety / altitude / batch。',
+      '清空某个字段（可重复），如 --clear price --clear roaster。可清：roaster / roast-level / bean-type / flavor / capacity / remaining / price / notes / image / back-image / origin / country / region / estate / processing-station / process / variety / altitude / batch / brew-suggestions（把豆子内部绑定的萃取建议清空；也接受 suggestions）。',
   },
   'dry-run': { type: 'boolean', description: 'Preview the operation without executing.' },
   format: { type: 'string' },
@@ -150,6 +171,10 @@ export default defineCommand({
     // 在途 / 冷冻：App 的显示状态，互斥。--no-in-transit / --no-frozen 取消。
     Object.assign(updates, resolveTransitFlags(args['in-transit'], args['is-frozen']));
 
+    // 萃取建议：--suggestions-json 整组替换；--suggestion-add / --suggestion-set / --suggestion-remove
+    // 在既有列表上增量改。先解析（还没连库）：JSON 不合法或字段类型不对都按 USAGE 退出。
+    const suggestionPlan = parseSuggestionFlags(args as Record<string, unknown>);
+
     // 生豆在 CLI 里整体关闭（见 src/lib/greenBeans.ts）：既不给改状态，也不给写购买日期。
     if (args['bean-state'] !== undefined) rejectGreenBean();
     if (args['purchase-date'] !== undefined) rejectGreenBean();
@@ -205,6 +230,16 @@ export default defineCommand({
         : [];
     for (const spec of clearSpecs) {
       const field = String(spec).trim().toLowerCase().replace(/[_\s]+/g, '-');
+      if (field === 'brew-suggestions' || field === 'suggestions') {
+        if (suggestionPlan) {
+          exitWithError(
+            `Error: --clear ${field} 不能和萃取建议的整组/增量参数同时给。清空整组请只用 --clear ${field} 或 --suggestions-json []；否则去掉 --clear。`,
+            EXIT.USAGE,
+          );
+        }
+        updates.brewSuggestions = [];
+        continue;
+      }
       const scalarKey = CLEARABLE_SCALARS[field];
       if (scalarKey) {
         if (typeof args[field as keyof typeof args] === 'string' && args[field as keyof typeof args]) {
@@ -229,20 +264,33 @@ export default defineCommand({
         continue;
       }
       exitWithError(
-        `Error: --clear 不认识字段 "${field}"。可清：${Object.keys(CLEARABLE_SCALARS).join(' / ')} / ${Object.keys(CLEARABLE_COMPONENT_FLAGS).join(' / ')}。`,
+        `Error: --clear 不认识字段 "${field}"。可清：${Object.keys(CLEARABLE_SCALARS).join(' / ')} / ${Object.keys(CLEARABLE_COMPONENT_FLAGS).join(' / ')} / brew-suggestions（也接受 suggestions）。`,
         EXIT.USAGE,
       );
     }
 
-    if (Object.keys(updates).length === 0) {
+    if (suggestionPlan?.replace !== undefined) {
+      updates.brewSuggestions = suggestionPlan.replace;
+    }
+
+    if (Object.keys(updates).length === 0 && !suggestionPlan?.ops) {
       exitWithError('No fields to update. Use --name, --roaster, etc.', EXIT.USAGE);
     }
 
     if (args['dry-run']) {
+      const suggestionOps = suggestionPlan?.ops;
       if (args.format === 'json') {
-        printJson({ dryRun: true, action: 'update', id: args.id, updates });
+        printJson({
+          dryRun: true,
+          action: 'update',
+          id: args.id,
+          updates,
+          ...(suggestionOps ? { suggestionOps } : {}),
+        });
       } else {
-        console.log(`[dry-run] Would update bean ${args.id}:\n${JSON.stringify(updates, null, 2)}`);
+        // 增量修改要读当前行才知道最终数组；dry-run 不连库，只给出「会上报的修改动作」。
+        const preview = suggestionOps ? { updates, suggestionOps } : updates;
+        console.log(`[dry-run] Would update bean ${args.id}:\n${JSON.stringify(preview, null, 2)}`);
       }
       await logger.success();
       return;
@@ -254,7 +302,13 @@ export default defineCommand({
       // 目标本身是生豆就拒绝：CLI 不支持生豆的任何写操作（详见 lib/greenBeans.ts）。
       const existing = await getBean(supabase, args.id, config.brewGuideUserId);
       if (existing && isGreenBean(existing)) rejectGreenBean();
-      const result = await updateBean(supabase, args.id, updates, config.brewGuideUserId);
+      const result = await updateBean(
+        supabase,
+        args.id,
+        updates,
+        config.brewGuideUserId,
+        suggestionPlan?.ops ? { suggestionOps: suggestionPlan.ops } : undefined,
+      );
 
       if (!result) {
         await logger.error(`Bean ${args.id} not found`);
@@ -276,4 +330,3 @@ export default defineCommand({
     }
   },
 });
-

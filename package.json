@@ -1,8 +1,9 @@
 {
   "name": "@fabianactor/brew-cli",
-  "version": "0.3.8",
+  "version": "0.3.8-bgf.1",
+  "private": true,
   "type": "module",
-  "description": "CLI for operating brew-guide data in Supabase: beans, brewing notes, equipment and methods.",
+  "description": "Local-only CLI for brew-guide-fabianfork data in Supabase: beans (including brewSuggestions), brewing notes, equipment and methods.",
   "author": {
     "name": "FabianActor",
     "url": "https://github.com/FabianActor"
@@ -15,6 +16,8 @@
   "keywords": [
     "cli",
     "brew-guide",
+    "brew-guide-fabianfork",
+    "brewSuggestions",
     "supabase",
     "coffee"
   ],
@@ -46,7 +49,6 @@
     "postbuild": "node scripts/chmod-bin.mjs",
     "dev": "tsx src/main.ts",
     "test": "npm run typecheck && node --import tsx --test",
-    "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm test && npm run build"
+    "typecheck": "tsc --noEmit"
   }
 }
