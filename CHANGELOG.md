@@ -16,7 +16,9 @@
 
 ## [未发布]
 
-暂无。
+### 修复
+
+- **以 `-` 开头的记录 ID 不再被当成命令行参数**。App 用 nanoid 生成豆子 ID，字符集里有 `-`，首字符也可能就是 `-`（例如 `-jn-JfweI4bSpE_bH0__4`）；旧版里 `bean get`、`bean update`、`bean delete`、`bean consume` 以及 `equipment`、`method`、`note` 的 `get/update/delete` 都会把这种 ID 拆成一串不认识的 flag。现在这些命令会在真正解析前把以 `-` 开头的 ID 挪到 `--` 后面，位置和值都保持不变，普通 ID 的调用不受影响。**旧行为**：App 里正常存着的这种豆子，CLI 只能列出来，拿它的 ID 去查、改、删或扣库存都报参数错误；数据本身没有问题。`--help` / `-h` 仍按帮助处理。
 
 ## [0.3.8] - 2026-11-24
 
