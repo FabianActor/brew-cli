@@ -49,7 +49,9 @@ function shouldCheckForUpdates(argv: string[]): boolean {
  * `--help` 例外：让它显示父命令的帮助，否则看不到 `logo` 这个子命令。
  */
 async function bootstrap(): Promise<void> {
-  const argv = normalizeArgv(process.argv.slice(2));
+  // 传入命令树：ID 是位置参数，要先识别出带位置参数的命令和它们声明的 flag，
+  // 才能保护以 `-` 开头的 App 生成 ID（见 lib/argv.ts）。
+  const argv = normalizeArgv(process.argv.slice(2), main);
   // 写错的 --format 会在任何命令里静默退回人类视图，这里统一拦下。
   assertValidFormat(argv);
   if (shouldCheckForUpdates(argv)) {

@@ -117,7 +117,7 @@ brew-guide backup [--out "D:\backups\brew.json"] [--include-deleted false] [--fo
 brew-guide update-check [--format json]
 ```
 
-本分支版本形如 `0.3.8-bgf.1`（`-bgf.N` 本地构建），`update-check` 不会联网查 npm、不写更新缓存，只返回当前本地版本：
+本分支版本形如 `0.3.9-bgf.1`（`-bgf.N` 本地构建），`update-check` 不会联网查 npm、不写更新缓存，只返回当前本地版本：
 
 ```json
 {"current":"<version>","latest":"<version>","upgradable":false,"source":"local"}

@@ -12,8 +12,8 @@
 | --- | --- |
 | 分支 | `brew-cli-for-bgf` |
 | 配套 App | [brew-guide-fabianfork](https://github.com/FabianActor/brew-guide-fabianfork)（只有它的 App 能呈现 `brewSuggestions`） |
-| 上游基线 | `FabianActor/brew-cli` 的 `master`，当前基线版本 `v0.3.8` |
-| 本分支版本 | `<上游基线版本>-bgf.<第几次分支修订>`，例如 `0.3.8-bgf.1`；以 `package.json` 为准 |
+| 上游基线 | `FabianActor/brew-cli` 的 `master`，当前基线版本 `v0.3.9` |
+| 本分支版本 | `<上游基线版本>-bgf.<第几次分支修订>`，例如 `0.3.9-bgf.1`；以 `package.json` 为准 |
 | 分发方式 | 仅本地源码构建：`npm link`，或直接运行 `node dist/main.js` |
 | 持续集成 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：推送本分支、PR、手动触发；只跑 typecheck / build / test |
 | 变更记录 | [CHANGELOG.md](CHANGELOG.md) |
@@ -140,7 +140,7 @@ brew-guide update-check --format json
 本分支版本以 `-bgf.N` 结尾，属于本地构建：日常命令**不会**自动查询 npm，也不会写更新缓存；手动运行 `update-check` 直接返回本地状态，不联网、不写缓存：
 
 ```json
-{"current":"0.3.8-bgf.1","latest":"0.3.8-bgf.1","upgradable":false,"source":"local"}
+{"current":"0.3.9-bgf.1","latest":"0.3.9-bgf.1","upgradable":false,"source":"local"}
 ```
 
 要升级就用 `git pull` 更新分支后重新构建。`master` 正式版的 npm 更新检查逻辑仍留在源码中用于上游兼容，但本分支的 `-bgf.N` 版本不会走到那里。
@@ -160,7 +160,7 @@ npm run build                 # tsup → dist/main.js
 
 1. 更新 `package.json` 和 `package-lock.json` 的版本号为 `<上游基线版本>-bgf.<N>`。
 2. 在 [CHANGELOG.md](CHANGELOG.md) 增加对应版本的条目，写清楚旧行为。
-3. 本地 commit，并打本地 tag，如 `git tag v0.3.8-bgf.1`；tag 只是源码版本的标识。
+3. 本地 commit，并打本地 tag，如 `git tag v0.3.9-bgf.1`；tag 只是源码版本的标识。
 
 没有 npm 发布步骤，也不需要推送 tag 来触发发布。分支协作约定见 [AGENTS.md](AGENTS.md)。
 

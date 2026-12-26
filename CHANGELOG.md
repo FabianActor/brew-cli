@@ -1,6 +1,6 @@
 # 更新日志
 
-本文件记录 `brew-cli-for-bgf` 的变更。`0.3.8-bgf.N` 是本分支在 `@fabianactor/brew-cli`（`master`）上游基线之上的本地修订，只从源码本地构建、**不发布到 npm**；不带 `-bgf` 后缀的条目是继承的 `master` 发布历史（0.2.0 之前的版本属于上游 [swiftwind0405/brew-guide-cli](https://github.com/swiftwind0405/brew-guide-cli)，完整历史见各自仓库）。
+本文件记录 `brew-cli-for-bgf` 的变更。`0.3.9-bgf.N` 是本分支在 `@fabianactor/brew-cli`（`master`）上游基线之上的本地修订，只从源码本地构建、**不发布到 npm**；不带 `-bgf` 后缀的条目是继承的 `master` 发布历史（0.2.0 之前的版本属于上游 [swiftwind0405/brew-guide-cli](https://github.com/swiftwind0405/brew-guide-cli)，完整历史见各自仓库）。
 
 版本号形式为 `<上游基线版本>-bgf.<第几次分支修订>`，分类参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
@@ -15,6 +15,18 @@
 > `0.2.0` 当时是手动发布的一次性引导，没有打 tag，所以它的对比链接指向 npm 页面；`0.2.1` 起每个版本都有 `v*` tag。
 
 ---
+
+## [0.3.9-bgf.1] - 2026-12-26
+
+### 变更
+
+- **合入上游 v0.3.9：以 `-` 开头的记录 ID 可以正常操作了**：基线从 `0.3.8` 升到 `0.3.9`，继承上游「`-` 开头的 ID 不再被当成命令行参数」的修复，覆盖 `bean get/update/delete/consume` 以及 `equipment`/`method`/`note` 的 `get/update/delete`。本分支的萃取建议参数（`--suggestion-add/set/remove`、`--suggestions-json`、`--clear brew-suggestions`）、本地构建 `update-check` 短路、已移除的 npm 发布 workflow 与分支文档都保持不变。版本号随基线改为 `0.3.9-bgf.1`。**旧行为**：`0.3.8-bgf.1` 基于上游 `0.3.8`，以 `-` 开头的豆子 ID 在 CLI 里会被当成参数，无法查询、修改、删除或扣库存。
+
+## [0.3.9] - 2026-12-26
+
+### 修复
+
+- **以 `-` 开头的记录 ID 不再被当成命令行参数**。App 用 nanoid 生成豆子 ID，字符集里有 `-`，首字符也可能就是 `-`（例如 `-jn-JfweI4bSpE_bH0__4`）；旧版里 `bean get`、`bean update`、`bean delete`、`bean consume` 以及 `equipment`、`method`、`note` 的 `get/update/delete` 都会把这种 ID 拆成一串不认识的 flag。现在这些命令会在真正解析前把以 `-` 开头的 ID 挪到 `--` 后面，位置和值都保持不变，普通 ID 的调用不受影响。**旧行为**：App 里正常存着的这种豆子，CLI 只能列出来，拿它的 ID 去查、改、删或扣库存都报参数错误；数据本身没有问题。`--help` / `-h` 仍按帮助处理。
 
 ## [0.3.8-bgf.1] - 2026-12-26
 
@@ -282,6 +294,8 @@ macOS / Linux 上用 `jq`：`brew-guide bean list --limit 200 --format json | jq
 
 ---
 
+[0.3.9-bgf.1]: https://github.com/FabianActor/brew-cli/compare/v0.3.9...v0.3.9-bgf.1
+[0.3.9]: https://github.com/FabianActor/brew-cli/compare/v0.3.8...v0.3.9
 [0.3.8-bgf.1]: https://github.com/FabianActor/brew-cli/compare/v0.3.8...v0.3.8-bgf.1
 [0.3.8]: https://github.com/FabianActor/brew-cli/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/FabianActor/brew-cli/compare/v0.3.6...v0.3.7

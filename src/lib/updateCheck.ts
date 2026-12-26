@@ -103,7 +103,7 @@ export function isNewerVersion(latest: string, current: string): boolean {
 }
 
 /**
- * 本分支的本地构建版本（例如 0.3.8-bgf.1）。这类版本只从源码构建、不发布到
+ * 本分支的本地构建版本（例如 0.3.9-bgf.1）。这类版本只从源码构建、不发布到
  * npm；更新检查不能拿它和 npm latest 比，否则同核心的正式版会被当成「更新」，
  * 提示安装后换回来的是不含 fork 功能的上游包。
  */
